@@ -8,7 +8,7 @@ module axi_lite_regs #(
     input logic aresetn,
     
     // AXI4-Lite subordinate control interface
-    input  logic [ADDR_WIDTH-1:0] s_axi_araddr, /
+    input  logic [ADDR_WIDTH-1:0] s_axi_araddr, 
     input  logic                  s_axi_arvalid,
     output logic                  s_axi_arready,
 
@@ -43,8 +43,8 @@ module axi_lite_regs #(
   // Control registers
   logic [DATA_WIDTH-1:0] control_reg;
   logic [DATA_WIDTH-1:0] status_reg; // read-only
-  logic [ADDR_WIDTH-1:0] src_addr_reg;
-  logic [ADDR_WIDTH-1:0] dst_addr_reg;
+  logic [DATA_WIDTH-1:0] src_addr_reg;
+  logic [DATA_WIDTH-1:0] dst_addr_reg;
   logic [DATA_WIDTH-1:0] length_reg;
 
 // Buffer AW and W
