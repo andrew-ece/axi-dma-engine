@@ -1,28 +1,28 @@
 // AXI4-Lite subordinate interface for DMA control and status registers
 module axi_lite_regs #(
-    parameter ADDR_WIDTH = 32,
-    parameter DATA_WIDTH = 32
+    parameter CTRL_ADDR_WIDTH = 5,
+    parameter CTRL_DATA_WIDTH = 32
 ) (
 
     input logic clk,
     input logic aresetn,
     
     // AXI4-Lite subordinate control interface
-    input  logic [ADDR_WIDTH-1:0] s_axi_araddr, 
+    input  logic [CTRL_ADDR_WIDTH-1:0] s_axi_araddr, 
     input  logic                  s_axi_arvalid,
     output logic                  s_axi_arready,
 
-    input  logic [ADDR_WIDTH-1:0] s_axi_awaddr, 
+    input  logic [CTRL_ADDR_WIDTH-1:0] s_axi_awaddr, 
     input  logic                  s_axi_awvalid,
     output logic                  s_axi_awready,
 
-    output logic [DATA_WIDTH-1:0] s_axi_rdata, 
-    output logic [           1:0] s_axi_rresp, 
+    output logic [CTRL_DATA_WIDTH-1:0] s_axi_rdata, 
+    output logic [1:0]            s_axi_rresp, 
     output logic                  s_axi_rvalid,
     input  logic                  s_axi_rready,
 
-    input  logic [DATA_WIDTH-1:0]       s_axi_wdata,  
-    input  logic [(DATA_WIDTH/8) - 1:0] s_axi_wstrb,
+    input  logic [CTRL_DATA_WIDTH-1:0]       s_axi_wdata,  
+    input  logic [(CTRL_DATA_WIDTH/8)-1:0] s_axi_wstrb,
     input  logic                        s_axi_wvalid,
     output logic                        s_axi_wready,
 
@@ -34,37 +34,37 @@ module axi_lite_regs #(
 
 
   // Memory-mapped register byte offsets
-  localparam logic [ADDR_WIDTH-1:0] REG_DMA_CTRL   = 5'h00;  
-  localparam logic [ADDR_WIDTH-1:0] REG_DMA_STATUS = 5'h04;
-  localparam logic [ADDR_WIDTH-1:0] REG_SRC_ADDR = 5'h08;
-  localparam logic [ADDR_WIDTH-1:0] REG_DST_ADDR = 5'h0C;
-  localparam logic [ADDR_WIDTH-1:0] REG_LENGTH = 5'h10;
+  localparam logic [CTRL_ADDR_WIDTH-1:0] REG_DMA_CTRL   = 5'h00;  
+  localparam logic [CTRL_ADDR_WIDTH-1:0] REG_DMA_STATUS = 5'h04;
+  localparam logic [CTRL_ADDR_WIDTH-1:0] REG_SRC_ADDR = 5'h08;
+  localparam logic [CTRL_ADDR_WIDTH-1:0] REG_DST_ADDR = 5'h0C;
+  localparam logic [CTRL_ADDR_WIDTH-1:0] REG_LENGTH = 5'h10;
 
   // Control registers
-  logic [DATA_WIDTH-1:0] control_reg;
-  logic [DATA_WIDTH-1:0] status_reg; // read-only
-  logic [DATA_WIDTH-1:0] src_addr_reg;
-  logic [DATA_WIDTH-1:0] dst_addr_reg;
-  logic [DATA_WIDTH-1:0] length_reg;
+  logic [CTRL_DATA_WIDTH-1:0] control_reg;
+  logic [CTRL_DATA_WIDTH-1:0] status_reg; // read-only
+  logic [CTRL_DATA_WIDTH-1:0] src_addr_reg;
+  logic [CTRL_DATA_WIDTH-1:0] dst_addr_reg;
+  logic [CTRL_DATA_WIDTH-1:0] length_reg;
 
 // Buffer AW and W
 
-  logic [ADDR_WIDTH-1:0] awaddr_reg;
+  logic [CTRL_ADDR_WIDTH-1:0] awaddr_reg;
   logic                  awaddr_received;
 
-  logic [DATA_WIDTH-1:0]     wdata_reg;
-  logic [(DATA_WIDTH/8)-1:0] wstrb_reg;
+  logic [CTRL_DATA_WIDTH-1:0]     wdata_reg;
+  logic [(CTRL_DATA_WIDTH/8)-1:0] wstrb_reg;
   logic                      wdata_received;
  
  
   // Only permit one outstanding write transaction
 
-  logic write;
-  assign write = awaddr_received && wdata_received && !s_axi_bvalid;
+  logic write_enable;
+  assign write_enable = awaddr_received && wdata_received && !s_axi_bvalid;
   
   
-  assign s_axi_awready = !awaddr_received && !s_axi_bvalid;
-  assign s_axi_wready = !wdata_received && !s_axi_bvalid;
+  assign s_axi_awready = aresetn && !awaddr_received && !s_axi_bvalid;
+  assign s_axi_wready = aresetn && !wdata_received && !s_axi_bvalid;
 
   // Write address channel
   always_ff @(posedge clk) begin
@@ -73,7 +73,7 @@ module axi_lite_regs #(
       awaddr_received <= 1'b0;
     end
     else begin
-      if (write) begin
+      if (write_enable) begin
         awaddr_received <= 1'b0;
       end
       
@@ -95,13 +95,13 @@ module axi_lite_regs #(
       wdata_received <= 1'b0;
     end 
     else begin
-      if (write) begin
+      if (write_enable) begin
         wdata_received <= 1'b0; 
       end
       
       if (s_axi_wvalid && s_axi_wready) begin
         wdata_reg <= s_axi_wdata;
-        wstrb_reg <=s_axi_wstrb;
+        wstrb_reg <= s_axi_wstrb;
         wdata_received <= 1'b1;
       end
     end
@@ -118,7 +118,7 @@ module axi_lite_regs #(
         s_axi_bvalid <= 1'b0;
       end
 
-      if (write) begin
+      if (write_enable) begin
         s_axi_bvalid <= 1'b1;
         case (awaddr_reg)
           REG_DMA_CTRL, REG_DST_ADDR, REG_SRC_ADDR, REG_LENGTH: begin
@@ -142,10 +142,10 @@ module axi_lite_regs #(
       dst_addr_reg <= '0;
       length_reg <= '0;
     end
-    else if (write) begin
+    else if (write_enable) begin
       case (awaddr_reg)
         REG_DMA_CTRL: begin
-          for (int i = 0; i < DATA_WIDTH/8; i++) begin
+          for (int i = 0; i < CTRL_DATA_WIDTH/8; i++) begin
           if (wstrb_reg[i]) begin
             control_reg[8*i +: 8] <= wdata_reg[8*i +: 8];
           end
@@ -153,7 +153,7 @@ module axi_lite_regs #(
         end
 
         REG_SRC_ADDR: begin
-          for (int i = 0; i < DATA_WIDTH/8; i++) begin
+          for (int i = 0; i < CTRL_DATA_WIDTH/8; i++) begin
           if (wstrb_reg[i]) begin
             src_addr_reg[8*i +: 8] <= wdata_reg[8*i +: 8];
           end
@@ -161,7 +161,7 @@ module axi_lite_regs #(
         end
 
         REG_DST_ADDR: begin
-          for (int i = 0; i < DATA_WIDTH/8; i++) begin
+          for (int i = 0; i < CTRL_DATA_WIDTH/8; i++) begin
           if (wstrb_reg[i]) begin
             dst_addr_reg[8*i +: 8] <= wdata_reg[8*i +: 8];
           end
@@ -169,7 +169,7 @@ module axi_lite_regs #(
         end
 
         REG_LENGTH: begin
-          for (int i = 0; i < DATA_WIDTH/8; i++) begin
+          for (int i = 0; i < CTRL_DATA_WIDTH/8; i++) begin
           if (wstrb_reg[i]) begin
             length_reg[8*i +: 8] <= wdata_reg[8*i +: 8];
           end

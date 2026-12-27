@@ -168,8 +168,6 @@ module tb_axi_lite_regs;
         if (bvalid !== 1'b1 || bresp !== 2'b00)
             $fatal(1, "FAIL: Incorrect write response");
 
-        // BREADY is still 1 from the first transaction
-
     
         @(negedge clk);
 
